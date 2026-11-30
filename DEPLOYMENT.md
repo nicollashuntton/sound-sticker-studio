@@ -1,24 +1,17 @@
-# Prévia de vídeos por URL
+# Publicação e serviços
 
-A interface continua hospedada no GitHub Pages. O serviço FastAPI em `backend/` obtém prévias de links públicos e devolve o vídeo para o navegador; FFmpeg WASM continua fazendo a edição localmente.
+O código-fonte permanece no GitHub. A interface está sendo preparada para Cloudflare Pages, com Functions e D1 para login, cotas e assinaturas. Consulte CLOUDFLARE_SETUP.md para configurar a prévia da branch codex/cloudflare-pages-plans.
 
-## Publicar o serviço no Render
+A página atual continua em GitHub Pages até a prévia Cloudflare ser revisada. Não altere DNS nem remova a publicação atual durante essa avaliação.
 
-1. No Render, crie um Blueprint a partir deste repositório e selecione o arquivo `render.yaml`.
-2. Confirme o serviço `sound-sticker-studio-media`. O arquivo configura o domínio esperado pela interface: `https://sound-sticker-studio-media.onrender.com`.
-3. Mantenha `FRONTEND_ORIGIN` definido como a origem do GitHub Pages, sem caminho (por exemplo, `https://nicollashuntton.github.io`). Se a origem real do Pages for diferente, ajuste a variável no Render.
-4. Aguarde o deploy e confirme que `/health` retorna `{"status":"ok"}`.
-5. Ative/publica o GitHub Pages após revisar e integrar esta branch.
+## Prévia de vídeos públicos
 
-Se o Render atribuir outro domínio, atualize a constante `MEDIA_API` em `index.html` para esse domínio e publique a interface. CORS libera somente a origem indicada em `FRONTEND_ORIGIN`.
+O serviço FastAPI em backend/ continua separado no Render, porque usa Python e yt-dlp. Cloudflare Workers não executa esse serviço como está. Depois de criar o projeto Pages, inclua a origem pages.dev na variável FRONTEND_ORIGINS do Render para liberar CORS. Mantenha também a origem atual enquanto o GitHub Pages estiver publicado.
 
-## Limites e privacidade
+O Render é configurado por render.yaml e usa backend/Dockerfile. O serviço pode ficar inativo quando não recebe tráfego; a primeira requisição após o período parado pode demorar. A importação de links depende dos formatos e acessos públicos que TikTok e Instagram permitirem ao yt-dlp.
 
-- Aceita somente links HTTPS públicos de páginas de vídeo do TikTok e Instagram; URLs de outros sites, posts privados, conteúdo que exija login e lives são recusados.
-- O serviço não recebe cookies nem credenciais. Ele não tenta entrar em contas nem contornar controles de acesso.
-- O limite é 80 MB e 3 minutos por vídeo; duas transferências podem ser processadas ao mesmo tempo.
-- Arquivos são gravados em uma pasta temporária exclusiva e apagados ao concluir a resposta ou em caso de falha. O Render pode desligar instâncias gratuitas quando ociosas, e a primeira solicitação pode demorar.
-- O vídeo obtido passa pelo backend para a prévia. A etapa de corte/conversão continua no aparelho usando FFmpeg WASM.
-- A extração depende dos formatos e acessos públicos que TikTok/Instagram permitem ao yt-dlp naquele momento; links podem deixar de funcionar sem aviso.
-- CORS limita quais páginas podem usar a API em navegadores, mas não é autenticação nem impede chamadas diretas. O serviço público pode ser usado por clientes fora do site; use limites do provedor ou adicione controle contra abuso antes de oferecer a um público amplo.
-- Respeite os direitos e as regras aplicáveis ao conteúdo. Não use para acessar material privado.
+## Editor e conversão
+
+O editor, o corte e a conversão FFmpeg WASM permanecem no navegador. Os arquivos escolhidos da galeria continuam sem ser enviados ao servidor. As cotas são reservadas pela API quando o usuário inicia uma criação e liberadas se a conversão falhar.
+
+Como a conversão continua local e o JavaScript é público, as cotas controlam o fluxo oficial do site, mas não bloqueiam uma pessoa que modifique o app e execute o FFmpeg por fora.
