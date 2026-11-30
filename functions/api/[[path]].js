@@ -146,7 +146,7 @@ async function me(request, env) {
   const state = await planState(env, user.id);
   const used = await usageCount(env, user.id, day);
   return json({
-    user: { email: user.email, name: user.name },
+    user: { email: user.email },
     authenticated: true,
     plan: state.plan,
     used,
@@ -225,7 +225,7 @@ async function createCheckout(request, env) {
   };
   const response = await fetch("https://api.mercadopago.com/preapproval", {
     method: "POST",
-    headers: { Authorization: "Bearer " + env.MP_ACCESS_TOKEN, "Content-Type": "application/json" },
+    headers: { Authorization: "Bearer " + env.MP_ACCESS_TOKEN, "Content-Type": "application/json", "X-scope": "stage" },
     body: JSON.stringify(body),
   });
   const result = await response.json();
@@ -320,8 +320,9 @@ async function mercadoPagoWebhook(request, env) {
   }
   else if (providerStatus === "cancelled" || providerStatus === "canceled") status = periodEnd > now ? "cancelled" : "expired";
   else if (providerStatus === "paused") status = "paused";
+  const eventId = String(notification.id || requestId);
   const eventInsert = await env.DB.prepare("INSERT OR IGNORE INTO webhook_events (event_id, received_at) VALUES (?, ?)")
-    .bind(requestId, now).run();
+    .bind(eventId, now).run();
   if (!eventInsert.meta || eventInsert.meta.changes !== 1) return json({ received: true, duplicate: true });
   await env.DB.prepare(
     "INSERT INTO subscriptions (provider, provider_subscription_id, user_id, plan, status, current_period_end, updated_at) VALUES ('mercadopago', ?, ?, ?, ?, ?, ?) ON CONFLICT(provider_subscription_id) DO UPDATE SET user_id = excluded.user_id, plan = excluded.plan, status = excluded.status, current_period_end = excluded.current_period_end, updated_at = excluded.updated_at"
