@@ -16,7 +16,7 @@ O banco gratuito sound-sticker-studio foi criado na conta Cloudflare conectada e
 
     npx wrangler d1 migrations apply sound-sticker-studio --remote
 
-A Function usa a binding D1 chamada DB. Confirme a binding em produção e em preview; ambas devem apontar ao banco sound-sticker-studio. A aplicação grava o hash do identificador Google, o e-mail verificado, a sessão, o uso diário e o estado da assinatura. O banco está na região ENAM (Estados Unidos); antes de abrir o cadastro ao público, publique um aviso de privacidade que explique esse armazenamento. O e-mail é necessário para criar uma assinatura no modo de teste do Mercado Pago.
+A Function usa a binding D1 chamada DB. A produção aponta a sound-sticker-studio e a prévia aponta a sound-sticker-studio-preview; mantenha os bancos separados para que assinaturas de teste nunca liberem planos na produção. A aplicação grava o hash do identificador Google, o e-mail verificado, a sessão, o uso diário e o estado da assinatura. O banco está na região ENAM (Estados Unidos); antes de abrir o cadastro ao público, publique um aviso de privacidade que explique esse armazenamento. O e-mail é necessário para criar uma assinatura no modo de teste do Mercado Pago.
 
 ## Login Google
 
