@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -12,9 +13,10 @@ from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+DOWNLOAD_SLOTS = asyncio.Semaphore(2)
 MAX_BYTES = 80 * 1024 * 1024
 MAX_DURATION = 180
 METADATA_TIMEOUT = 45
@@ -141,9 +143,6 @@ async def limit_request_body(request: Request, call_next):
     return await call_next(request)
 
 
-from fastapi.responses import JSONResponse
-
-
 @app.get("/health")
 async def health():
     return {"status": "ok"}
@@ -154,12 +153,11 @@ async def get_video(payload: VideoRequest, background_tasks: BackgroundTasks):
     safe_url = validate_public_url(payload.url)
     folder = tempfile.mkdtemp(prefix="sound-sticker-")
     try:
-        import asyncio
-
-        video = await asyncio.wait_for(
-            asyncio.to_thread(_download_public_video, safe_url, folder),
-            timeout=DOWNLOAD_TIMEOUT + METADATA_TIMEOUT + 10,
-        )
+        async with DOWNLOAD_SLOTS:
+            video = await asyncio.wait_for(
+                asyncio.to_thread(_download_public_video, safe_url, folder),
+                timeout=DOWNLOAD_TIMEOUT + METADATA_TIMEOUT + 10,
+            )
         media_type = {
             ".mp4": "video/mp4",
             ".m4v": "video/mp4",
