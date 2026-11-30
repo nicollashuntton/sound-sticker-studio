@@ -75,7 +75,7 @@ input[type=number]{width:84px;min-height:44px;border-radius:12px;border:1px soli
   <div class="panel" id="socialImport">
     <strong>Usar vídeo público do TikTok ou Instagram</strong>
     <label for="socialUrl">Cole o link do vídeo</label>
-    <input id="socialUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://www.tiktok.com/… ou https://www.instagram.com/reel/…" aria-describedby="socialHelp">
+    <input id="socialUrl" type="url" inputmode="url" autocomplete="url" placeholder="Link público do TikTok ou Instagram" aria-describedby="socialHelp">
     <small id="socialHelp">Somente vídeos públicos. O link será enviado ao serviço de prévia. Limite de 80 MB e 3 minutos.</small>
     <button id="fetchSocial" type="button">Buscar prévia</button>
     <div id="socialPreview" hidden>
@@ -193,7 +193,7 @@ $('#fetchSocial').onclick=async()=>{
   if(!link){status.textContent='Cole um link público do TikTok ou Instagram.';field.focus();return}
   try{
     const parsed=new URL(link);
-    const hosts=['tiktok.com','www.tiktok.com','instagram.com','www.instagram.com'];
+    const hosts=['tiktok.com','www.tiktok.com','vm.tiktok.com','vt.tiktok.com','instagram.com','www.instagram.com'];
     if(parsed.protocol!=='https:'||!hosts.includes(parsed.hostname)||parsed.username||parsed.password||parsed.port)throw new Error('Use um link HTTPS público do TikTok ou Instagram.');
   }catch(e){status.textContent=e.message||'Link inválido.';return}
   button.disabled=true; button.textContent='Buscando…'; $('#socialPreview').hidden=true;
