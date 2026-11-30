@@ -208,6 +208,8 @@ async function createCheckout(request, env) {
   try { data = await request.json(); } catch { return json({ error: "Corpo inválido." }, 400); }
   const plan = String(data.plan || "");
   if (!PAID_PLANS.has(plan)) return json({ error: "Plano inválido." }, 400);
+  const activePlan = await planState(env, user.id);
+  if (activePlan.plan !== "free") return json({ error: "Você já tem uma assinatura ativa. A troca de plano será liberada depois de testar o fluxo de cancelamento." }, 409);
   const url = new URL(request.url);
   const body = {
     reason: "Sound Sticker Studio - " + plan,
@@ -267,7 +269,32 @@ async function mercadoPagoWebhook(request, env) {
   try { notification = await request.json(); } catch { return json({ error: "JSON inválido." }, 400); }
   if (notification.live_mode !== false || !signatureId) return json({ error: "Somente notificações de teste são aceitas." }, 403);
   const requestId = request.headers.get("x-request-id");
-  const response = await fetch("https://api.mercadopago.com/preapproval/" + encodeURIComponent(signatureId), {
+  const notificationType = String(notification.type || notification.topic || "");
+  if (notification.data && notification.data.id && String(notification.data.id).toLowerCase() !== signatureId.toLowerCase()) {
+    return json({ error: "O identificador assinado não corresponde ao evento." }, 400);
+  }
+  let subscriptionId = signatureId;
+  if (notificationType === "subscription_authorized_payment") {
+    const invoiceResponse = await fetch("https://api.mercadopago.com/authorized_payments/" + encodeURIComponent(signatureId), {
+      headers: { Authorization: "Bearer " + env.MP_ACCESS_TOKEN },
+    });
+    if (!invoiceResponse.ok) return json({ error: "Não foi possível confirmar a fatura no provedor." }, 502);
+    const invoice = await invoiceResponse.json();
+    if (String(invoice.status || "").toLowerCase() !== "approved") return json({ received: true, paymentStatus: String(invoice.status || "unknown") });
+    subscriptionId = String(invoice.preapproval_id || "");
+  } else if (notificationType === "payment") {
+    const paymentResponse = await fetch("https://api.mercadopago.com/v1/payments/" + encodeURIComponent(signatureId), {
+      headers: { Authorization: "Bearer " + env.MP_ACCESS_TOKEN },
+    });
+    if (!paymentResponse.ok) return json({ error: "Não foi possível confirmar o pagamento no provedor." }, 502);
+    const payment = await paymentResponse.json();
+    if (String(payment.status || "").toLowerCase() !== "approved") return json({ received: true, paymentStatus: String(payment.status || "unknown") });
+    subscriptionId = String(payment.preapproval_id || "");
+  } else if (notificationType !== "subscription_preapproval" && notificationType !== "preapproval") {
+    return json({ received: true, ignored: true });
+  }
+  if (!subscriptionId) return json({ error: "O evento não está ligado a uma assinatura." }, 400);
+  const response = await fetch("https://api.mercadopago.com/preapproval/" + encodeURIComponent(subscriptionId), {
     headers: { Authorization: "Bearer " + env.MP_ACCESS_TOKEN },
   });
   if (!response.ok) return json({ error: "Não foi possível confirmar a assinatura no provedor." }, 502);
