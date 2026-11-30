@@ -98,6 +98,7 @@
     let data = {};
     try { data = await response.json(); } catch {}
     if (!response.ok) throw new Error(data.error || "O serviço de conta não está disponível.");
+    if (!response.headers.get("content-type")?.includes("application/json")) throw new Error("A API de cotas ainda não está ativa neste endereço.");
     return data;
   }
   async function refresh() {
@@ -115,17 +116,24 @@
       }
       message.textContent = "";
     } catch {
-      status.textContent = "A conta e as cotas ficam disponíveis após configurar o Cloudflare Pages.";
+      status.textContent = location.hostname.endsWith("github.io")
+        ? "Esta versão continua funcionando. Login e cotas ativam quando a migração Cloudflare estiver pronta."
+        : "A conta e as cotas ficam disponíveis após configurar o Cloudflare Pages.";
     }
   }
 
   window.reserveCreation = async () => {
     try {
       const data = await api("/api/quota/reserve", { method: "POST", body: "{}" });
+      if (!data.reservationId) throw new Error("A API de cotas ainda não está ativa neste endereço.");
       pendingReservation = data.reservationId;
       message.textContent = "";
       return data.reservationId;
     } catch (error) {
+      if (location.hostname.endsWith("github.io")) {
+        message.textContent = "O editor atual segue disponível; as cotas ativam quando a versão Cloudflare estiver pronta.";
+        return "legacy";
+      }
       showPanel(error.message);
       await refresh();
       message.textContent = error.message;
@@ -133,12 +141,17 @@
     }
   };
   window.completeCreation = async (reservationId) => {
-    await api("/api/quota/complete", { method: "POST", body: JSON.stringify({ reservationId }) });
-    if (pendingReservation === reservationId) pendingReservation = null;
-    await refresh();
+    if (reservationId === "legacy") return;
+    try {
+      await api("/api/quota/complete", { method: "POST", body: JSON.stringify({ reservationId }) });
+      if (pendingReservation === reservationId) pendingReservation = null;
+      await refresh();
+    } catch {
+      message.textContent = "A figurinha foi criada; a reserva de cota continua registrada no servidor.";
+    }
   };
   window.releaseCreation = async (reservationId) => {
-    if (!reservationId) return;
+    if (!reservationId || reservationId === "legacy") return;
     try {
       await api("/api/quota/release", { method: "POST", body: JSON.stringify({ reservationId }) });
     } catch {}
@@ -146,7 +159,7 @@
     await refresh();
   };
   window.addEventListener("pagehide", () => {
-    if (!pendingReservation || !navigator.sendBeacon) return;
+    if (!pendingReservation || pendingReservation === "legacy" || !navigator.sendBeacon) return;
     navigator.sendBeacon("/api/quota/release", new Blob([JSON.stringify({ reservationId: pendingReservation })], { type: "application/json" }));
   });
   refresh();
