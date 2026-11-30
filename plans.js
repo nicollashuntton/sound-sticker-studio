@@ -21,6 +21,19 @@
   login.title = login.disabled ? "Disponível quando a versão Cloudflare estiver pronta." : "";
   login.onclick = () => { location.href = "/api/auth/google"; };
   const logout = document.createElement("button");
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.textContent = "Cancelar assinatura";
+  cancel.hidden = true;
+  cancel.onclick = async () => {
+    try {
+      await api("/api/subscription/cancel", { method: "POST", body: "{}" });
+      message.textContent = "Assinatura cancelada. O acesso continua até o fim do período já pago.";
+      await refresh();
+    } catch (error) {
+      message.textContent = error.message;
+    }
+  };
   logout.type = "button";
   logout.textContent = "Sair";
   logout.hidden = true;
@@ -28,7 +41,7 @@
     await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" } });
     await refresh();
   };
-  summary.append(status, login, logout);
+  summary.append(status, login, logout, cancel);
 
   const grid = document.createElement("div");
   grid.className = "planGrid";
@@ -112,11 +125,13 @@
         status.textContent = "Entre para acompanhar sua cota diária.";
         login.hidden = false;
         logout.hidden = true;
+        cancel.hidden = true;
       } else {
         const label = data.limit === null ? "ilimitado" : data.remaining + " restante(s) hoje";
         status.textContent = data.user.email + " · plano " + data.plan + " · " + label;
         login.hidden = true;
         logout.hidden = false;
+        cancel.hidden = data.plan === "free" || data.subscriptionStatus !== "active";
       }
       message.textContent = "";
     } catch {
