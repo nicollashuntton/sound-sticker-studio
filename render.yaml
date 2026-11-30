@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: sound-sticker-studio-media
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: FRONTEND_ORIGIN
+        value: https://nicollashuntton.github.io
