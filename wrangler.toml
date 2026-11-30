@@ -12,6 +12,12 @@ migrations_dir = "migrations"
 PAYMENTS_MODE = "off"
 PAYMENTS_ENABLED = "false"
 
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "sound-sticker-studio-preview"
+database_id = "d526a106-1ab9-4066-9315-ab89ba9ccf8b"
+migrations_dir = "migrations"
+
 [env.preview.vars]
 PAYMENTS_MODE = "test"
 PAYMENTS_ENABLED = "true"
