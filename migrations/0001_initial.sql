@@ -5,7 +5,6 @@ CREATE TABLE IF NOT EXISTS users (
   provider TEXT NOT NULL,
   provider_subject TEXT NOT NULL,
   email TEXT NOT NULL,
-  name TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   UNIQUE(provider, provider_subject)
