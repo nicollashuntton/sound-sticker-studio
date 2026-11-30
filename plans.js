@@ -17,6 +17,8 @@
   const login = document.createElement("button");
   login.type = "button";
   login.textContent = "Entrar com Google";
+  login.disabled = location.hostname.endsWith("github.io");
+  login.title = login.disabled ? "Disponível quando a versão Cloudflare estiver pronta." : "";
   login.onclick = () => { location.href = "/api/auth/google"; };
   const logout = document.createElement("button");
   logout.type = "button";
@@ -51,6 +53,8 @@
       buy.type = "button";
       buy.textContent = "Assinar (teste)";
       buy.dataset.plan = id;
+      buy.disabled = location.hostname.endsWith("github.io");
+      buy.title = buy.disabled ? "Checkout disponível na versão Cloudflare." : "";
       buy.onclick = async () => {
         try {
           const data = await api("/api/checkout", { method: "POST", body: JSON.stringify({ plan: id }) });
