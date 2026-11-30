@@ -52,7 +52,7 @@ async function getUser(request, env) {
   const tokenHash = await sha256(raw);
   const now = Math.floor(Date.now() / 1000);
   const row = await env.DB.prepare(
-    "SELECT u.id, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?"
+    "SELECT u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?"
   ).bind(tokenHash, now).first();
   return row || null;
 }
@@ -122,8 +122,8 @@ async function googleCallback(request, env) {
   const userId = crypto.randomUUID();
   const now = Math.floor(Date.now() / 1000);
   const user = await env.DB.prepare(
-    "INSERT INTO users (id, provider, provider_subject, email, name, created_at, updated_at) VALUES (?, 'google', ?, ?, ?, ?, ?) ON CONFLICT(provider, provider_subject) DO UPDATE SET email = excluded.email, name = excluded.name, updated_at = excluded.updated_at RETURNING id"
-  ).bind(userId, String(profile.sub), String(profile.email).toLowerCase(), String(profile.name || ""), now, now).first();
+    "INSERT INTO users (id, provider, provider_subject, email, created_at, updated_at) VALUES (?, 'google', ?, ?, ?, ?) ON CONFLICT(provider, provider_subject) DO UPDATE SET email = excluded.email, updated_at = excluded.updated_at RETURNING id"
+  ).bind(userId, await sha256("google:" + String(profile.sub)), String(profile.email).toLowerCase(), now, now).first();
   if (!user) throw new Error("Could not save user");
   const session = randomHex(32);
   const expiresAt = now + 60 * 60 * 24 * 30;
@@ -269,7 +269,7 @@ async function mercadoPagoWebhook(request, env) {
   try { notification = await request.json(); } catch { return json({ error: "JSON inválido." }, 400); }
   if (notification.live_mode !== false || !signatureId) return json({ error: "Somente notificações de teste são aceitas." }, 403);
   const requestId = request.headers.get("x-request-id");
-  const notificationType = String(notification.type || notification.topic || "");
+  const notificationType = String(notification.type || notification.topic || new URL(request.url).searchParams.get("type") || "");
   if (notification.data && notification.data.id && String(notification.data.id).toLowerCase() !== signatureId.toLowerCase()) {
     return json({ error: "O identificador assinado não corresponde ao evento." }, 400);
   }
@@ -280,7 +280,8 @@ async function mercadoPagoWebhook(request, env) {
     });
     if (!invoiceResponse.ok) return json({ error: "Não foi possível confirmar a fatura no provedor." }, 502);
     const invoice = await invoiceResponse.json();
-    if (String(invoice.status || "").toLowerCase() !== "approved") return json({ received: true, paymentStatus: String(invoice.status || "unknown") });
+    const invoicePaymentStatus = String(invoice.payment && invoice.payment.status || "").toLowerCase();
+    if (invoicePaymentStatus !== "approved") return json({ received: true, paymentStatus: invoicePaymentStatus || String(invoice.summarized || invoice.status || "unknown") });
     subscriptionId = String(invoice.preapproval_id || "");
   } else if (notificationType === "payment") {
     const paymentResponse = await fetch("https://api.mercadopago.com/v1/payments/" + encodeURIComponent(signatureId), {
@@ -311,7 +312,12 @@ async function mercadoPagoWebhook(request, env) {
   const periodEnd = periodDate ? Math.floor(new Date(periodDate).getTime() / 1000) : 0;
   const providerStatus = String(subscription.status || "").toLowerCase();
   let status = "pending";
-  if (providerStatus === "authorized" && periodEnd > now) status = "active";
+  const confirmedPayment = notificationType === "subscription_authorized_payment" || notificationType === "payment";
+  if (providerStatus === "authorized" && periodEnd > now && confirmedPayment) status = "active";
+  else if (providerStatus === "authorized") {
+    const previous = await env.DB.prepare("SELECT status, current_period_end FROM subscriptions WHERE provider_subscription_id = ?").bind(String(subscription.id)).first();
+    if (previous && previous.status === "active" && Number(previous.current_period_end) > now) status = "active";
+  }
   else if (providerStatus === "cancelled" || providerStatus === "canceled") status = periodEnd > now ? "cancelled" : "expired";
   else if (providerStatus === "paused") status = "paused";
   const eventInsert = await env.DB.prepare("INSERT OR IGNORE INTO webhook_events (event_id, received_at) VALUES (?, ?)")
