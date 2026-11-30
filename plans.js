@@ -109,7 +109,7 @@
         logout.hidden = true;
       } else {
         const label = data.limit === null ? "ilimitado" : data.remaining + " restante(s) hoje";
-        status.textContent = (data.user.name || data.user.email) + " · plano " + data.plan + " · " + label;
+        status.textContent = data.user.email + " · plano " + data.plan + " · " + label;
         login.hidden = true;
         logout.hidden = false;
       }
