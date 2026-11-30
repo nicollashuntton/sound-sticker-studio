@@ -24,10 +24,13 @@ DOWNLOAD_TIMEOUT = 180
 ALLOWED_HOSTS = {
     "tiktok.com",
     "www.tiktok.com",
+    "vm.tiktok.com",
+    "vt.tiktok.com",
     "instagram.com",
     "www.instagram.com",
 }
 TIKTOK_PATH = re.compile(r"^/@[A-Za-z0-9._-]{1,64}/video/[0-9]{5,30}/?$")
+TIKTOK_SHORT_PATH = re.compile(r"^/[A-Za-z0-9_-]{5,40}/?$")
 INSTAGRAM_PATH = re.compile(r"^/(?:reel|reels|p|tv)/[A-Za-z0-9_-]{3,32}/?$")
 
 app = FastAPI(title="Sound Sticker Studio media preview", docs_url=None, redoc_url=None)
@@ -57,7 +60,9 @@ def validate_public_url(raw_url: str) -> str:
             or not parts.path
         ):
             raise ValueError
-        if parts.hostname.endswith("tiktok.com"):
+        if parts.hostname in {"vm.tiktok.com", "vt.tiktok.com"}:
+            valid_path = TIKTOK_SHORT_PATH.fullmatch(parts.path)
+        elif parts.hostname.endswith("tiktok.com"):
             valid_path = TIKTOK_PATH.fullmatch(parts.path)
         else:
             valid_path = INSTAGRAM_PATH.fullmatch(parts.path)
