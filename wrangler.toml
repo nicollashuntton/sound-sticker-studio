@@ -14,4 +14,4 @@ PAYMENTS_ENABLED = "false"
 
 [env.preview.vars]
 PAYMENTS_MODE = "test"
-PAYMENTS_ENABLED = "false"
+PAYMENTS_ENABLED = "true"
