@@ -59,9 +59,9 @@ async function getUser(request, env) {
 async function planState(env, userId) {
   const now = Math.floor(Date.now() / 1000);
   const paid = await env.DB.prepare(
-    "SELECT plan, status, current_period_end FROM subscriptions WHERE user_id = ? AND plan IN ('starter','premium','premium_plus') AND (status = 'active' OR status = 'cancelled') AND current_period_end > ? ORDER BY current_period_end DESC LIMIT 1"
+    "SELECT provider_subscription_id, plan, status, current_period_end FROM subscriptions WHERE user_id = ? AND plan IN ('starter','premium','premium_plus') AND (status = 'active' OR status = 'cancelled') AND current_period_end > ? ORDER BY current_period_end DESC LIMIT 1"
   ).bind(userId, now).first();
-  return paid && PLANS[paid.plan] ? { plan: paid.plan, limit: PLANS[paid.plan].limit, periodEnd: paid.current_period_end } : { plan: "free", limit: 1, periodEnd: null };
+  return paid && PLANS[paid.plan] ? { plan: paid.plan, limit: PLANS[paid.plan].limit, periodEnd: paid.current_period_end, status: paid.status, subscriptionId: paid.provider_subscription_id } : { plan: "free", limit: 1, periodEnd: null, status: null, subscriptionId: null };
 }
 async function usageCount(env, userId, day) {
   const row = await env.DB.prepare("SELECT count FROM daily_usage WHERE user_id = ? AND usage_date = ?").bind(userId, day).first();
@@ -154,6 +154,7 @@ async function me(request, env) {
     remaining: state.limit === null ? null : Math.max(0, state.limit - used),
     usageDate: day,
     currentPeriodEnd: state.periodEnd,
+    subscriptionStatus: state.status,
   });
 }
 async function reserveQuota(request, env) {
@@ -209,7 +210,7 @@ async function createCheckout(request, env) {
   const plan = String(data.plan || "");
   if (!PAID_PLANS.has(plan)) return json({ error: "Plano inválido." }, 400);
   const activePlan = await planState(env, user.id);
-  if (activePlan.plan !== "free") return json({ error: "Você já tem uma assinatura ativa. A troca de plano será liberada depois de testar o fluxo de cancelamento." }, 409);
+  if (activePlan.plan !== "free") return json({ error: "Você já tem acesso pago até o fim do período atual. A troca de plano ficará disponível depois." }, 409);
   const url = new URL(request.url);
   const body = {
     reason: "Sound Sticker Studio - " + plan,
@@ -233,6 +234,30 @@ async function createCheckout(request, env) {
   const checkoutUrl = result.sandbox_init_point || result.init_point;
   if (!checkoutUrl) return json({ error: "O provedor não retornou um link de checkout de teste." }, 502);
   return json({ checkoutUrl });
+}
+async function cancelSubscription(request, env) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
+  const user = await getUser(request, env);
+  if (!user) return json({ error: "Entre com Google para gerenciar sua assinatura." }, 401);
+  if (env.PAYMENTS_MODE !== "test" || env.PAYMENTS_ENABLED !== "true" || !env.MP_ACCESS_TOKEN || !env.MP_ACCESS_TOKEN.startsWith("TEST-")) {
+    return json({ error: "O gerenciamento de assinaturas está desligado." }, 503);
+  }
+  const current = await planState(env, user.id);
+  if (!current.subscriptionId || current.status !== "active") return json({ error: "Não há assinatura ativa para cancelar." }, 409);
+  const response = await fetch("https://api.mercadopago.com/preapproval/" + encodeURIComponent(current.subscriptionId), {
+    method: "PUT",
+    headers: { Authorization: "Bearer " + env.MP_ACCESS_TOKEN, "Content-Type": "application/json", "X-scope": "stage" },
+    body: JSON.stringify({ status: "canceled" }),
+  });
+  if (!response.ok) return json({ error: "Não foi possível cancelar a assinatura de teste no provedor." }, 502);
+  const result = await response.json();
+  const status = String(result.status || "").toLowerCase();
+  if (status !== "canceled" && status !== "cancelled") return json({ error: "O provedor não confirmou o cancelamento." }, 502);
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare("UPDATE subscriptions SET status = 'cancelled', updated_at = ? WHERE provider_subscription_id = ? AND user_id = ?")
+    .bind(now, current.subscriptionId, user.id).run();
+  return json({ ok: true, currentPeriodEnd: current.periodEnd });
 }
 function hex(bytes) {
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -342,6 +367,7 @@ export async function onRequest({ request, env }) {
     if (path === "/api/quota/complete" && request.method === "POST") return await finishQuota(request, env, false);
     if (path === "/api/quota/release" && request.method === "POST") return await finishQuota(request, env, true);
     if (path === "/api/checkout" && request.method === "POST") return await createCheckout(request, env);
+    if (path === "/api/subscription/cancel" && request.method === "POST") return await cancelSubscription(request, env);
     if (path === "/api/webhooks/mercadopago" && request.method === "POST") return await mercadoPagoWebhook(request, env);
     return json({ error: "Endpoint não encontrado." }, 404);
   } catch (error) {
