@@ -1,0 +1,26 @@
+name: Validate video import
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/social-video-import]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt pytest
+      - name: Test URL allowlist
+        working-directory: backend
+        run: pytest -q
+      - name: Check browser JavaScript syntax
+        run: python backend/tests/extract_inline_script.py index.html > /tmp/sound-sticker.js && node --check /tmp/sound-sticker.js
+      - name: Build backend image
+        run: docker build -t sound-sticker-studio-media ./backend

@@ -59,7 +59,7 @@ input[type=number]{width:84px;min-height:44px;border-radius:12px;border:1px soli
 .steps li{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
 .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:8px;padding:1px 8px;margin-left:6px}
 .tag.a{background:rgba(111,214,164,.16);color:var(--ok)}.tag.m{background:rgba(255,180,59,.16);color:var(--acc)}
-#err{background:#2a1820;border:1px solid #5a2a3a;border-radius:14px;padding:12px;margin-top:12px;font-size:13px;white-space:pre-wrap;word-break:break-word}
+#socialUrl{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;padding:0 12px}#socialPreview{display:grid;gap:8px}#socialVideo{max-height:46vh}#err{background:#2a1820;border:1px solid #5a2a3a;border-radius:14px;padding:12px;margin-top:12px;font-size:13px;white-space:pre-wrap;word-break:break-word}
 .hero{border-radius:22px;border:2px solid var(--acc);overflow:hidden;background:#000;box-shadow:0 0 0 6px rgba(255,180,59,.12)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 </style>
@@ -71,7 +71,19 @@ input[type=number]{width:84px;min-height:44px;border-radius:12px;border:1px soli
 <section id="home">
   <label class="big" for="file">ADICIONAR VÍDEO</label>
   <input id="file" type="file" accept="video/*" hidden>
-  <p class="note">Escolha um vídeo da galeria, marque o trecho e crie a figurinha. O vídeo é processado no próprio aparelho e não é enviado a nenhum servidor.</p>
+  <p class="note">Vídeos escolhidos da galeria são processados no aparelho e não são enviados a um servidor.</p>
+  <div class="panel" id="socialImport">
+    <strong>Usar vídeo público do TikTok ou Instagram</strong>
+    <label for="socialUrl">Cole o link do vídeo</label>
+    <input id="socialUrl" type="url" inputmode="url" autocomplete="url" placeholder="Link público do TikTok ou Instagram" aria-describedby="socialHelp">
+    <small id="socialHelp">Somente vídeos públicos. O link será enviado ao serviço de prévia. Limite de 80 MB e 3 minutos.</small>
+    <button id="fetchSocial" type="button">Buscar prévia</button>
+    <div id="socialPreview" hidden>
+      <div class="stage"><video id="socialVideo" playsinline controls preload="metadata"></video></div>
+      <button id="useSocial" class="big" type="button">USAR ESTE VÍDEO NO EDITOR</button>
+    </div>
+    <p id="socialStatus" class="note" role="status" aria-live="polite"></p>
+  </div>
 </section>
 
 <section id="editor" hidden>
@@ -135,19 +147,21 @@ const once=(el,ev,ms=2500)=>new Promise(r=>{const f=()=>{el.removeEventListener(
 
 /* ---------- carregar vídeo ---------- */
 async function warm(el){try{el.muted=true;await el.play();el.pause()}catch(e){}}
-$('#file').addEventListener('change',async e=>{
-  const f=e.target.files[0]; e.target.value=''; if(!f)return;
+async function openVideoFile(f){
   err('');
-  if(f.size>300*1048576&&!confirm('Este vídeo é grande ('+Math.round(f.size/1048576)+' MB). O iPhone pode travar na conversão. Continuar?'))return;
+  if(f.size>300*1048576&&!confirm('Este vídeo é grande ('+Math.round(f.size/1048576)+' MB). O iPhone pode travar na conversão. Continuar?'))return false;
   pause(); if(url)URL.revokeObjectURL(url);
   src=f; url=URL.createObjectURL(f); v.muted=true; v.src=url+'#t=0.001';
   busy('Abrindo vídeo…');
   await once(v,'loadedmetadata',8000);
   await warm(v);
   busy(null);
-  if(!isFinite(v.duration)||!v.duration){err('Não consegui ler este vídeo. Tente outro arquivo (MP4 ou MOV).');return}
+  if(!isFinite(v.duration)||!v.duration){err('Não consegui ler este vídeo. Tente outro arquivo (MP4 ou MOV).');return false}
   dur=v.duration; st=0; en=Math.min(dur,maxLen()); active='s'; setActive('s');
-  show('editor'); render(); v.currentTime=0.001; thumbs();
+  show('editor'); render(); v.currentTime=0.001; thumbs(); return true;
+}
+$('#file').addEventListener('change',async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(f) await openVideoFile(f);
 });
 $('#newv').onclick=()=>{pause();show('home')};
 
@@ -168,6 +182,43 @@ async function thumbs(){
   }
   t.remove();
 }
+
+/* ---------- importar vídeo público por URL ---------- */
+const MEDIA_API='https://sound-sticker-studio-media.onrender.com';
+let socialBlobUrl=null;
+$('#fetchSocial').onclick=async()=>{
+  const field=$('#socialUrl'), status=$('#socialStatus'), button=$('#fetchSocial');
+  const link=field.value.trim();
+  status.textContent=''; err('');
+  if(!link){status.textContent='Cole um link público do TikTok ou Instagram.';field.focus();return}
+  try{
+    const parsed=new URL(link);
+    const hosts=['tiktok.com','www.tiktok.com','vm.tiktok.com','vt.tiktok.com','instagram.com','www.instagram.com'];
+    if(parsed.protocol!=='https:'||!hosts.includes(parsed.hostname)||parsed.username||parsed.password||parsed.port)throw new Error('Use um link HTTPS público do TikTok ou Instagram.');
+  }catch(e){status.textContent=e.message||'Link inválido.';return}
+  button.disabled=true; button.textContent='Buscando…'; $('#socialPreview').hidden=true;
+  if(socialBlobUrl){URL.revokeObjectURL(socialBlobUrl);socialBlobUrl=null}
+  try{
+    const response=await fetch(MEDIA_API+'/api/video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:link})});
+    if(!response.ok){let detail='Não foi possível obter o vídeo.';try{const data=await response.json();detail=data.detail||detail}catch{}throw new Error(detail)}
+    const blob=await response.blob();
+    if(!blob.type.startsWith('video/'))throw new Error('O serviço não retornou um arquivo de vídeo.');
+    socialBlobUrl=URL.createObjectURL(blob);
+    $('#socialVideo').src=socialBlobUrl; $('#socialPreview').hidden=false;
+    status.textContent='Prévia pronta. Revise o vídeo e escolha se deseja usá-lo.';
+  }catch(e){status.textContent=(e.name==='TypeError'?'O serviço de prévia não está disponível. Verifique se foi publicado e tente novamente.':e.message)}
+  finally{button.disabled=false;button.textContent='Buscar prévia'}
+};
+$('#useSocial').onclick=async()=>{
+  const video=$('#socialVideo'), status=$('#socialStatus');
+  try{
+    const response=await fetch(socialBlobUrl); const blob=await response.blob();
+    const ext=blob.type.includes('webm')?'webm':blob.type.includes('quicktime')?'mov':'mp4';
+    const file=new File([blob],'video-social.'+ext,{type:blob.type||'video/mp4'});
+    if(await openVideoFile(file)){video.pause();status.textContent='Vídeo carregado no editor.'}
+  }catch(e){status.textContent='Não consegui abrir esta prévia. Busque o vídeo novamente.'}
+};
+window.addEventListener('beforeunload',()=>{if(socialBlobUrl)URL.revokeObjectURL(socialBlobUrl)});
 
 /* ---------- timeline ---------- */
 function render(){
