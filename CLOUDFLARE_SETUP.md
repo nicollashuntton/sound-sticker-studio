@@ -1,6 +1,6 @@
 # Preparar a publicação Cloudflare
 
-O site estático continua com o GitHub como repositório. A branch de revisão é codex/cloudflare-pages-plans. Não a mescle em main até revisar a prévia.
+O site estático continua com o GitHub como repositório. A branch de revisão é codex/cloudflare-pages-plans. Não a mescle em main até revisar a prévia. A criação do projeto Pages ainda não foi concluída: a API Cloudflare retornou um erro interno na instalação Git do Pages ao conectar este repositório. Repare/reconecte a integração GitHub do Pages antes de criar a prévia.
 
 ## Pages e Functions
 
@@ -16,7 +16,7 @@ O banco gratuito sound-sticker-studio foi criado na conta Cloudflare conectada e
 
     npx wrangler d1 migrations apply sound-sticker-studio --remote
 
-A Function usa a binding D1 chamada DB. Confirme a binding em produção e em preview; ambas devem apontar ao banco sound-sticker-studio. A aplicação grava somente o identificador Google, e-mail verificado, nome, sessão, uso diário e estado da assinatura. O e-mail é necessário para criar uma assinatura no modo de teste do Mercado Pago.
+A Function usa a binding D1 chamada DB. Confirme a binding em produção e em preview; ambas devem apontar ao banco sound-sticker-studio. A aplicação grava o hash do identificador Google, o e-mail verificado, a sessão, o uso diário e o estado da assinatura. O banco está na região ENAM (Estados Unidos); antes de abrir o cadastro ao público, publique um aviso de privacidade que explique esse armazenamento. O e-mail é necessário para criar uma assinatura no modo de teste do Mercado Pago.
 
 ## Login Google
 
