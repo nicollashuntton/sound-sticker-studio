@@ -12,9 +12,10 @@ O site estático continua com o GitHub como repositório. A branch de revisão �
 
 ## Banco e migração
 
-O banco gratuito sound-sticker-studio foi criado na conta Cloudflare conectada e recebeu as seis tabelas da migração desta branch; não há usuários ou assinaturas cadastrados. Ele está na região ENAM (Estados Unidos). O app guarda um identificador Google com hash e o e-mail verificado para contas e assinaturas de teste. Antes de abrir o cadastro ao público, publique um aviso de privacidade que explique esse armazenamento. Aplique a migração com Wrangler para registrar o histórico da ferramenta:
+O banco gratuito sound-sticker-studio foi criado na conta Cloudflare conectada e recebeu as seis tabelas da migração desta branch; não há usuários ou assinaturas cadastrados. Ele está na região ENAM (Estados Unidos). O app guarda um identificador Google com hash e o e-mail verificado para contas e assinaturas de teste. Antes de abrir o cadastro ao público, publique um aviso de privacidade que explique esse armazenamento. Aplique a migração com Wrangler nos dois bancos para registrar o histórico da ferramenta. As tabelas já foram criadas; a migração usa CREATE IF NOT EXISTS:
 
     npx wrangler d1 migrations apply sound-sticker-studio --remote
+    npx wrangler d1 migrations apply sound-sticker-studio-preview --remote
 
 A Function usa a binding D1 chamada DB. A produção aponta a sound-sticker-studio e a prévia aponta a sound-sticker-studio-preview; mantenha os bancos separados para que assinaturas de teste nunca liberem planos na produção. A aplicação grava o hash do identificador Google, o e-mail verificado, a sessão, o uso diário e o estado da assinatura. O banco está na região ENAM (Estados Unidos); antes de abrir o cadastro ao público, publique um aviso de privacidade que explique esse armazenamento. O e-mail é necessário para criar uma assinatura no modo de teste do Mercado Pago.
 
