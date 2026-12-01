@@ -246,12 +246,19 @@ async function createCheckout(request, env) {
   const result = await response.json();
   if (!response.ok) {
     const providerError = result && typeof result.error === "string" ? result.error : "unknown";
+    const providerMessage = result && typeof result.message === "string"
+      ? result.message
+          .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email]")
+          .replace(/(?:TEST|APP_USR)-[A-Za-z0-9_-]+/g, "[credential]")
+          .slice(0, 160)
+      : "unknown";
     const causeCodes = Array.isArray(result && result.cause)
       ? result.cause.map((item) => item && item.code != null ? String(item.code) : "").filter(Boolean).slice(0, 5)
       : [];
     console.error("Mercado Pago test checkout rejected", {
       httpStatus: response.status,
       error: providerError,
+      message: providerMessage,
       causeCodes,
     });
     return json({ error: "Não foi possível iniciar a assinatura de teste." }, 502);
