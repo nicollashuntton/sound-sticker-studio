@@ -7,5 +7,5 @@ services:
     dockerContext: ./backend
     healthCheckPath: /health
     envVars:
-      - key: FRONTEND_ORIGIN
-        value: https://nicollashuntton.github.io
+      - key: FRONTEND_ORIGINS
+        value: https://nicollashuntton.github.io,https://codex-cloudflare-pages-plans.sound-sticker-studio.pages.dev,https://sound-sticker-studio.pages.dev
