@@ -229,6 +229,7 @@ async function createCheckout(request, env) {
     reason: "Sound Sticker Studio - " + plan,
     external_reference: "sss:" + user.id + ":" + plan,
     payer_email: user.email,
+    status: "pending",
     back_url: url.origin + "/?checkout=return",
     auto_recurring: {
       frequency: 1,
