@@ -1,0 +1,23 @@
+name = "sound-sticker-studio"
+compatibility_date = "2026-11-30"
+pages_build_output_dir = "."
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sound-sticker-studio"
+database_id = "6bfe8f4b-ad32-42c8-b0ef-f5113f406df5"
+migrations_dir = "migrations"
+
+[vars]
+PAYMENTS_MODE = "off"
+PAYMENTS_ENABLED = "false"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "sound-sticker-studio-preview"
+database_id = "d526a106-1ab9-4066-9315-ab89ba9ccf8b"
+migrations_dir = "migrations"
+
+[env.preview.vars]
+PAYMENTS_MODE = "test"
+PAYMENTS_ENABLED = "true"

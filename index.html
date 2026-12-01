@@ -297,6 +297,8 @@ async function getFF(){
 }
 $('#make').onclick=async()=>{
   err(''); pause(); logs=[];
+  const quotaReservation=await window.reserveCreation();
+  if(!quotaReservation)return;
   try{
     const f=await getFF(), {fetchFile}=FFmpegUtil, d=en-st, m=mode();
     busy('Lendo o vídeo…');
@@ -317,8 +319,10 @@ $('#make').onclick=async()=>{
     if(outUrl)URL.revokeObjectURL(outUrl); outUrl=URL.createObjectURL(outFile);
     $('#out').src=outUrl;
     $('#outInfo').textContent='Duração '+fmt(d)+' · '+(outFile.size/1048576).toFixed(1).replace('.',',')+' MB · '+(m==='mute'?'sem áudio':m==='custom'?'com o áudio escolhido':'com o áudio original');
+    await window.completeCreation(quotaReservation);
     busy(null); show('result'); $('#out').play().catch(()=>{});
   }catch(e){
+    await window.releaseCreation(quotaReservation);
     busy(null); ff=e.message&&/load|carregar/i.test(e.message)?null:ff;
     err('Erro: '+(e.message||e)+'\n\n'+logs.slice(-8).join('\n'));
   }
@@ -337,5 +341,6 @@ $('#dl').onclick=download;
 $('#back').onclick=()=>{$('#out').pause();show('editor')};
 $('#again').onclick=()=>{$('#out').pause();show('home')};
 </script>
+<script src="./plans.js"></script>
 </body>
 </html>
