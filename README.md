@@ -18,7 +18,7 @@ A branch codex/cloudflare-pages-plans prepara Pages Functions e D1 para login, c
 - O GitHub continua sendo o repositório.
 - A branch de revisão não foi mesclada em main nem publicada.
 - Os bancos D1 gratuitos sound-sticker-studio (produção) e sound-sticker-studio-preview (prévia) foram criados e receberam o esquema inicial; nenhum contém contas. Os dados de assinatura de teste ficam isolados na prévia.
-- A criação do projeto Pages falhou por um erro interno da instalação Git do Cloudflare Pages. Repare/reconecte essa integração antes de ligar o repositório e publicar uma prévia.
+- O projeto Cloudflare Pages sound-sticker-studio.pages.dev já está conectado ao GitHub. Implantações automáticas e prévias continuam desligadas; nenhuma versão foi publicada.
 - O importador de vídeos públicos continua no serviço Python/yt-dlp configurado no Render. O Worker gratuito não executa esse serviço como está; o importador fica separado durante a migração.
 - O checkout Mercado Pago só aceita credenciais TEST- no ambiente de prévia. O ambiente de produção fica com pagamentos desligados.
 
