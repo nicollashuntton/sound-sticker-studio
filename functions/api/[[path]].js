@@ -78,6 +78,11 @@ function mercadoPagoHeaders(env) {
   if (env.PAYMENTS_MODE === "test") headers["X-scope"] = "stage";
   return headers;
 }
+function isTestAccessToken(env) {
+  const token = String(env.MP_ACCESS_TOKEN || "");
+  // Mercado Pago test token prefixes vary by integration: Subscriptions may use APP_USR.
+  return token.startsWith("TEST-") || token.startsWith("APP_USR-");
+}
 async function googleStart(request, env) {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return json({ error: "Login ainda não foi configurado." }, 503);
   const url = new URL(request.url);
@@ -210,7 +215,7 @@ async function createCheckout(request, env) {
   if (originError) return originError;
   const user = await getUser(request, env);
   if (!user) return json({ error: "Entre com Google antes de escolher um plano.", code: "login_required" }, 401);
-  if (env.PAYMENTS_MODE !== "test" || env.PAYMENTS_ENABLED !== "true" || !env.MP_ACCESS_TOKEN || !env.MP_ACCESS_TOKEN.startsWith("TEST-")) {
+  if (env.PAYMENTS_MODE !== "test" || env.PAYMENTS_ENABLED !== "true" || !isTestAccessToken(env)) {
     return json({ error: "O checkout está desligado. Nenhuma cobrança pode ser iniciada nesta versão." }, 503);
   }
   let data;
@@ -248,7 +253,7 @@ async function cancelSubscription(request, env) {
   if (originError) return originError;
   const user = await getUser(request, env);
   if (!user) return json({ error: "Entre com Google para gerenciar sua assinatura." }, 401);
-  if (env.PAYMENTS_MODE !== "test" || env.PAYMENTS_ENABLED !== "true" || !env.MP_ACCESS_TOKEN || !env.MP_ACCESS_TOKEN.startsWith("TEST-")) {
+  if (env.PAYMENTS_MODE !== "test" || env.PAYMENTS_ENABLED !== "true" || !isTestAccessToken(env)) {
     return json({ error: "O gerenciamento de assinaturas está desligado." }, 503);
   }
   const current = await planState(env, user.id);
@@ -293,7 +298,7 @@ async function verifyMercadoPago(request, dataId, env) {
   return constantTimeEqual(calculated, values.v1.toLowerCase());
 }
 async function mercadoPagoWebhook(request, env) {
-  if (env.PAYMENTS_MODE !== "test" || env.PAYMENTS_ENABLED !== "true" || !env.MP_ACCESS_TOKEN || !env.MP_ACCESS_TOKEN.startsWith("TEST-")) {
+  if (env.PAYMENTS_MODE !== "test" || env.PAYMENTS_ENABLED !== "true" || !isTestAccessToken(env)) {
     return json({ error: "Webhooks de pagamento estão desligados." }, 503);
   }
   const signatureId = new URL(request.url).searchParams.get("data.id") || "";
