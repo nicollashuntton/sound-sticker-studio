@@ -1,14 +1,14 @@
 # Preparar a publicação Cloudflare
 
-O site estático continua com o GitHub como repositório. A branch de revisão é codex/cloudflare-pages-plans. Não a mescle em main até revisar a prévia. A criação do projeto Pages ainda não foi concluída: a API Cloudflare retornou um erro interno na instalação Git do Pages ao conectar este repositório. Repare/reconecte a integração GitHub do Pages antes de criar a prévia.
+O site estático continua com o GitHub como repositório. A branch de revisão é codex/cloudflare-pages-plans. Não a mescle em main até revisar a prévia. O projeto Pages sound-sticker-studio.pages.dev agora está criado e conectado ao GitHub. Implantações de produção e prévias estão desligadas; a branch atual não foi publicada. O site GitHub Pages continua como versão atual.
 
 ## Pages e Functions
 
-1. Crie um projeto Cloudflare Pages conectado ao repositório nicollashuntton/sound-sticker-studio.
-2. Use main como branch de produção; a branch de revisão deve gerar apenas uma prévia.
-3. Configure a raiz do projeto e a saída de build como "." e deixe o comando de build vazio. O projeto usa HTML, CSS e JavaScript sem etapa de compilação.
-4. O wrangler.toml inclui o banco D1 e as Functions em functions/. A URL de prévia do Pages será a origem para o callback Google e para CORS da prévia de vídeo no Render.
-5. Não altere o domínio atual nem o DNS durante a revisão.
+1. O projeto sound-sticker-studio.pages.dev está conectado ao repositório nicollashuntton/sound-sticker-studio, com main como branch de produção.
+2. O projeto usa a raiz do repositório, saída de build "." e comando de build vazio. O HTML, CSS e JavaScript não exigem compilação.
+3. O wrangler.toml define as Functions em functions/ e os bindings D1 separados por ambiente.
+4. Para revisar uma prévia, habilite somente a branch codex/cloudflare-pages-plans depois de configurar o login e confirmar a publicação de prévia. As implantações de produção e as prévias estão desligadas agora.
+5. Não altere o domínio atual nem o DNS durante a revisão. Depois de uma prévia, inclua https://sound-sticker-studio.pages.dev em FRONTEND_ORIGINS do Render, mantendo também a origem GitHub Pages.
 
 ## Banco e migração
 
