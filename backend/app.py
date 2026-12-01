@@ -34,10 +34,13 @@ TIKTOK_SHORT_PATH = re.compile(r"^/[A-Za-z0-9_-]{5,40}/?$")
 INSTAGRAM_PATH = re.compile(r"^/(?:reel|reels|p|tv)/[A-Za-z0-9_-]{3,32}/?$")
 
 app = FastAPI(title="Sound Sticker Studio media preview", docs_url=None, redoc_url=None)
-origin = os.getenv("FRONTEND_ORIGIN", "https://nicollashuntton.github.io").rstrip("/")
+origins_setting = os.getenv("FRONTEND_ORIGINS", os.getenv("FRONTEND_ORIGIN", "https://nicollashuntton.github.io"))
+allowed_origins = [value.strip().rstrip("/") for value in origins_setting.split(",") if value.strip()]
+if not allowed_origins:
+    allowed_origins = ["https://nicollashuntton.github.io"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[origin],
+    allow_origins=allowed_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
