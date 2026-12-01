@@ -244,9 +244,27 @@ async function createCheckout(request, env) {
     body: JSON.stringify(body),
   });
   const result = await response.json();
-  if (!response.ok) return json({ error: "Não foi possível iniciar a assinatura de teste." }, 502);
+  if (!response.ok) {
+    const providerError = result && typeof result.error === "string" ? result.error : "unknown";
+    const causeCodes = Array.isArray(result && result.cause)
+      ? result.cause.map((item) => item && item.code != null ? String(item.code) : "").filter(Boolean).slice(0, 5)
+      : [];
+    console.error("Mercado Pago test checkout rejected", {
+      httpStatus: response.status,
+      error: providerError,
+      causeCodes,
+    });
+    return json({ error: "Não foi possível iniciar a assinatura de teste." }, 502);
+  }
   const checkoutUrl = result.sandbox_init_point || result.init_point;
-  if (!checkoutUrl) return json({ error: "O provedor não retornou um link de checkout de teste." }, 502);
+  if (!checkoutUrl) {
+    console.error("Mercado Pago test checkout returned no link", {
+      httpStatus: response.status,
+      hasSandboxInitPoint: Boolean(result && result.sandbox_init_point),
+      hasInitPoint: Boolean(result && result.init_point),
+    });
+    return json({ error: "O provedor não retornou um link de checkout de teste." }, 502);
+  }
   return json({ checkoutUrl });
 }
 async function cancelSubscription(request, env) {
