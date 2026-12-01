@@ -70,6 +70,14 @@ async function usageCount(env, userId, day) {
 function requireSameOrigin(request) {
   return sameOrigin(request) ? null : json({ error: "Requisição de outra origem recusada." }, 403);
 }
+function mercadoPagoHeaders(env) {
+  const headers = {
+    Authorization: "Bearer " + env.MP_ACCESS_TOKEN,
+    "Content-Type": "application/json",
+  };
+  if (env.PAYMENTS_MODE === "test") headers["X-scope"] = "stage";
+  return headers;
+}
 async function googleStart(request, env) {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return json({ error: "Login ainda não foi configurado." }, 503);
   const url = new URL(request.url);
@@ -226,7 +234,7 @@ async function createCheckout(request, env) {
   };
   const response = await fetch("https://api.mercadopago.com/preapproval", {
     method: "POST",
-    headers: { Authorization: "Bearer " + env.MP_ACCESS_TOKEN, "Content-Type": "application/json", "X-scope": "stage" },
+    headers: mercadoPagoHeaders(env),
     body: JSON.stringify(body),
   });
   const result = await response.json();
@@ -247,7 +255,7 @@ async function cancelSubscription(request, env) {
   if (!current.subscriptionId || current.status !== "active") return json({ error: "Não há assinatura ativa para cancelar." }, 409);
   const response = await fetch("https://api.mercadopago.com/preapproval/" + encodeURIComponent(current.subscriptionId), {
     method: "PUT",
-    headers: { Authorization: "Bearer " + env.MP_ACCESS_TOKEN, "Content-Type": "application/json", "X-scope": "stage" },
+    headers: mercadoPagoHeaders(env),
     body: JSON.stringify({ status: "canceled" }),
   });
   if (!response.ok) return json({ error: "Não foi possível cancelar a assinatura de teste no provedor." }, 502);
@@ -301,7 +309,7 @@ async function mercadoPagoWebhook(request, env) {
   let subscriptionId = signatureId;
   if (notificationType === "subscription_authorized_payment") {
     const invoiceResponse = await fetch("https://api.mercadopago.com/authorized_payments/" + encodeURIComponent(signatureId), {
-      headers: { Authorization: "Bearer " + env.MP_ACCESS_TOKEN },
+      headers: mercadoPagoHeaders(env),
     });
     if (!invoiceResponse.ok) return json({ error: "Não foi possível confirmar a fatura no provedor." }, 502);
     const invoice = await invoiceResponse.json();
@@ -310,7 +318,7 @@ async function mercadoPagoWebhook(request, env) {
     subscriptionId = String(invoice.preapproval_id || "");
   } else if (notificationType === "payment") {
     const paymentResponse = await fetch("https://api.mercadopago.com/v1/payments/" + encodeURIComponent(signatureId), {
-      headers: { Authorization: "Bearer " + env.MP_ACCESS_TOKEN },
+      headers: mercadoPagoHeaders(env),
     });
     if (!paymentResponse.ok) return json({ error: "Não foi possível confirmar o pagamento no provedor." }, 502);
     const payment = await paymentResponse.json();
@@ -321,7 +329,7 @@ async function mercadoPagoWebhook(request, env) {
   }
   if (!subscriptionId) return json({ error: "O evento não está ligado a uma assinatura." }, 400);
   const response = await fetch("https://api.mercadopago.com/preapproval/" + encodeURIComponent(subscriptionId), {
-    headers: { Authorization: "Bearer " + env.MP_ACCESS_TOKEN },
+    headers: mercadoPagoHeaders(env),
   });
   if (!response.ok) return json({ error: "Não foi possível confirmar a assinatura no provedor." }, 502);
   const subscription = await response.json();
